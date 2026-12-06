@@ -70,15 +70,15 @@ ENABLE_DIARIZATION=true
 DIARIZATION_THRESHOLD=0.5
 MAX_UPLOAD_MB=8192
 
-BN_CLASSIFICATION=CONFIDENTIAL
-BN_COMPANY_SHORT=Bright Nexus
-BN_COMPANY_LEGAL=BRIGHT NEXUS SDN. BHD.
-BN_COMPANY_REG=
-BN_ADDRESS=
-BN_PHONE=
-BN_FAX=
-BN_EMAIL=
-BN_WEBSITE=www.brightnexus.com
+BN_CLASSIFICATION="CONFIDENTIAL"
+BN_COMPANY_SHORT="Bright Nexus"
+BN_COMPANY_LEGAL="BRIGHT NEXUS SDN. BHD."
+BN_COMPANY_REG=""
+BN_ADDRESS=""
+BN_PHONE=""
+BN_FAX=""
+BN_EMAIL=""
+BN_WEBSITE="www.brightnexus.com"
 EOF
   chmod 600 .env
   CREATED_ENV=1
@@ -87,13 +87,29 @@ else
   echo "[*] Using existing .env configuration."
 fi
 
-set -a
-# shellcheck disable=SC1091
-source .env
-set +a
+# Read key settings from .env safely (handles values containing spaces even if unquoted)
+read_env_var() {
+  local key="$1"
+  local default_val="$2"
+  local line val
+  line="$(grep -E "^${key}=" .env | tail -n 1 || true)"
+  if [[ -z "$line" ]]; then
+    printf '%s' "$default_val"
+    return
+  fi
+  val="${line#*=}"
+  val="${val%$'\r'}"
+  if [[ "$val" =~ ^\"(.*)\"$ ]]; then
+    val="${BASH_REMATCH[1]}"
+  elif [[ "$val" =~ ^\'(.*)\'$ ]]; then
+    val="${BASH_REMATCH[1]}"
+  fi
+  printf '%s' "${val:-$default_val}"
+}
 
-OLLAMA_MODEL="${OLLAMA_MODEL:-qwen3:4b}"
-APP_PORT="${APP_PORT:-8082}"
+OLLAMA_MODEL="$(read_env_var OLLAMA_MODEL qwen3:4b)"
+APP_PORT="$(read_env_var APP_PORT 8082)"
+ENABLE_DIARIZATION="$(read_env_var ENABLE_DIARIZATION true)"
 
 echo "[*] Building and starting BN-MOM-Tool containers..."
 docker compose up -d --build
@@ -109,7 +125,7 @@ done
 echo "[*] Pulling local LLM model '${OLLAMA_MODEL}'..."
 docker exec bn-mom-ollama ollama pull "${OLLAMA_MODEL}"
 
-if [[ "${ENABLE_DIARIZATION:-true,,}" == "true" ]]; then
+if [[ "${ENABLE_DIARIZATION,,}" == "true" ]]; then
   echo "[*] Pre-caching sherpa-onnx diarization models..."
   docker exec bn-mom-web python -c "from pathlib import Path; from app.pipeline.diarize import ensure_diarization_models; ensure_diarization_models(Path('/root/.cache/sherpa-onnx'))" \
     || echo "[!] Diarization pre-fetch skipped (will retry on first media job)."
@@ -123,6 +139,8 @@ echo " Web GUI URL : http://${HOST_IP}:${APP_PORT}"
 if [[ "$CREATED_ENV" -eq 1 ]]; then
   echo " Username    : ${ADMIN_USER}"
   echo " Password    : ${ADMIN_PASSWORD}"
+else
+  echo " Credentials : See ${PROJECT_DIR}/.env"
 fi
 echo " Inbox path  : ${PROJECT_DIR}/data/inbox"
 echo "=================================================="
