@@ -399,7 +399,7 @@ def generate_bn_mom_summary(
         f"  Example: 'Bright Nexus will deploy the updated build to UAT and notify {client_org} upon completion.'\n"
         "- `action_items`: each item MUST start with 'To <verb>...' (infinitive corporate MoM style).\n"
         "  Example: 'To follow up with Client on the pending firewall approval.'\n"
-        "- `pic`: e.g. 'BN (Zul)', 'Client (Sarah)', 'All', or 'TBC'.\n"
+        "- `pic`: e.g. 'BN (Eren)', 'Client (Gojo)', 'All', or 'TBC'.\n"
         "- `deadline`: e.g. 'May 15, 2026' or 'TBC'.\n"
         "- `status`: 'Completed', 'In Progress', 'Pending', or 'KIV'.\n"
         "- `action_plan` (Section B): cross-cutting next-meeting or executive follow-up; if none, set discussion='N/A', conclusions=['N/A'], action_items=[].\n\n"

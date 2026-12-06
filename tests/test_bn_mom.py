@@ -44,13 +44,13 @@ class BnMomToolTests(unittest.TestCase):
                 end_time="11:30 AM",
                 venue="Microsoft Teams",
                 ref_no="BN/MOM/2026-01",
-                prepared_by="Zul",
-                recorded_by="Aisyah",
+                prepared_by="Eren",
+                recorded_by="Mikasa",
                 next_meeting_date="6 May 2026",
                 client_org="Acme Corp",
-                bn_attendees="Zul, Aisyah",
-                client_attendees="Sarah, Amir",
-                absentees="BN: Hafiz",
+                bn_attendees="Eren, Mikasa",
+                client_attendees="Gojo, Nanami",
+                absentees="BN: Levi",
                 agenda="Licensing & UAT",
             )
 
@@ -59,9 +59,9 @@ class BnMomToolTests(unittest.TestCase):
             assert claimed is not None
             self.assertEqual(claimed["source_type"], "transcript")
             self.assertEqual(claimed["client_org"], "Acme Corp")
-            self.assertEqual(claimed["bn_attendees"], "Zul, Aisyah")
-            self.assertIn("Zul", claimed["attendees"])
-            self.assertIn("Sarah", claimed["attendees"])
+            self.assertEqual(claimed["bn_attendees"], "Eren, Mikasa")
+            self.assertIn("Eren", claimed["attendees"])
+            self.assertIn("Gojo", claimed["attendees"])
 
             init_db(db_path)
             requeued = get_job(db_path, "bn001")
@@ -92,18 +92,18 @@ class BnMomToolTests(unittest.TestCase):
         vtt = (
             "WEBVTT\n\n"
             "00:00:02.000 --> 00:00:06.500\n"
-            "Zul: Bright Nexus will deploy the UAT build by Friday.\n\n"
+            "Eren: Bright Nexus will deploy the UAT build by Friday.\n\n"
             "00:00:07.000 --> 00:00:12.000\n"
-            "Sarah: Please follow up on firewall whitelisting.\n"
+            "Gojo: Please follow up on firewall whitelisting.\n"
         )
         segs = parse_transcript_content(vtt)
         self.assertEqual(len(segs), 2)
-        self.assertEqual(segs[0]["speaker"], "Zul")
+        self.assertEqual(segs[0]["speaker"], "Eren")
         self.assertIn("UAT build", segs[0]["text"])
 
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / "meeting.txt"
-            src.write_text("[00:01:00 - 00:01:08] Amir: Confirm the cutover date.\n", encoding="utf-8")
+            src.write_text("[00:01:00 - 00:01:08] Nanami: Confirm the cutover date.\n", encoding="utf-8")
             wdir = Path(tmp) / "work"
             import_transcript_file(src, wdir)
             manifest = json.loads((wdir / "manifest.json").read_text(encoding="utf-8"))
@@ -125,26 +125,26 @@ class BnMomToolTests(unittest.TestCase):
         att, abs_ = build_attendee_groups(
             {
                 "client_org": "Acme Corp",
-                "bn_attendees": "Zul, Aisyah",
-                "client_attendees": "Sarah",
-                "absentees": "BN: Hafiz, Client: Johan",
+                "bn_attendees": "Eren, Mikasa",
+                "client_attendees": "Gojo",
+                "absentees": "BN: Levi, Client: Megumi",
             }
         )
-        self.assertEqual(att[0], {"group": "Bright Nexus", "members": ["Zul", "Aisyah"]})
-        self.assertEqual(att[1], {"group": "Acme Corp", "members": ["Sarah"]})
-        self.assertEqual(abs_[0], {"group": "Bright Nexus", "members": ["Hafiz"]})
-        self.assertEqual(abs_[1], {"group": "Acme Corp", "members": ["Johan"]})
+        self.assertEqual(att[0], {"group": "Bright Nexus", "members": ["Eren", "Mikasa"]})
+        self.assertEqual(att[1], {"group": "Acme Corp", "members": ["Gojo"]})
+        self.assertEqual(abs_[0], {"group": "Bright Nexus", "members": ["Levi"]})
+        self.assertEqual(abs_[1], {"group": "Acme Corp", "members": ["Megumi"]})
 
         grouped = group_action_rows(
             [
-                {"action": "To review API spec.", "pic": "BN (Zul)", "deadline": "May 15, 2026", "status": "In Progress"},
-                {"action": "To share UAT credentials.", "pic": "BN (Zul)", "deadline": "May 15, 2026", "status": "In Progress"},
-                {"action": "To approve firewall rule.", "pic": "Client (Sarah)", "deadline": "May 18, 2026", "status": "Pending"},
+                {"action": "To review API spec.", "pic": "BN (Eren)", "deadline": "May 15, 2026", "status": "In Progress"},
+                {"action": "To share UAT credentials.", "pic": "BN (Eren)", "deadline": "May 15, 2026", "status": "In Progress"},
+                {"action": "To approve firewall rule.", "pic": "Client (Gojo)", "deadline": "May 18, 2026", "status": "Pending"},
             ]
         )
         self.assertEqual(len(grouped), 2)
         self.assertEqual(len(grouped[0]["actions"]), 2)
-        self.assertEqual(grouped[1]["pic"], "Client (Sarah)")
+        self.assertEqual(grouped[1]["pic"], "Client (Gojo)")
 
     def test_bn_markdown_and_a4_html_rendering(self) -> None:
         brand = BrandProfile()
@@ -157,7 +157,7 @@ class BnMomToolTests(unittest.TestCase):
                         "action_items": [
                             {
                                 "action": "Follow up with Acme Corp on UAT sign-off",
-                                "pic": "BN (Zul)",
+                                "pic": "BN (Eren)",
                                 "deadline": "May 15, 2026",
                                 "status": "wip",
                             }
@@ -172,8 +172,8 @@ class BnMomToolTests(unittest.TestCase):
                 "start_time": "10:00 AM",
                 "end_time": "11:00 AM",
                 "client_org": "Acme Corp",
-                "bn_attendees": "Zul",
-                "client_attendees": "Sarah",
+                "bn_attendees": "Eren",
+                "client_attendees": "Gojo",
             },
             brand,
         )
@@ -215,7 +215,7 @@ class BnMomToolTests(unittest.TestCase):
                                 "end": 5.0,
                                 "start_str": "00:00:00",
                                 "end_str": "00:00:05",
-                                "speaker": "Zul",
+                                "speaker": "Eren",
                                 "text": "Bright Nexus will complete the API integration by 15 May 2026.",
                             }
                         ],
@@ -242,14 +242,14 @@ class BnMomToolTests(unittest.TestCase):
                         "action_items": [
                             {
                                 "action": "Complete API integration testing",
-                                "pic": "BN (Zul)",
+                                "pic": "BN (Eren)",
                                 "deadline": "15 May 2026",
                                 "status": "In Progress",
                             }
                         ],
                     }
                 ],
-                "participants_mentioned": ["Zul"],
+                "participants_mentioned": ["Eren"],
                 "chunk_carryover_summary": "Reviewed API integration.",
             }
             final_resp = {
@@ -260,7 +260,7 @@ class BnMomToolTests(unittest.TestCase):
                         "action_items": [
                             {
                                 "action": "Complete API integration testing",
-                                "pic": "BN (Zul)",
+                                "pic": "BN (Eren)",
                                 "deadline": "15 May 2026",
                                 "status": "In Progress",
                             }
@@ -268,7 +268,7 @@ class BnMomToolTests(unittest.TestCase):
                     }
                 ],
                 "action_plan": {"discussion": "N/A", "conclusions": ["N/A"], "action_items": []},
-                "attendees_detected": ["Zul"],
+                "attendees_detected": ["Eren"],
             }
 
             llm_cfg = {
@@ -289,7 +289,7 @@ class BnMomToolTests(unittest.TestCase):
                     job_id="job_test",
                     video_name="sync.mp4",
                     llm_cfg=llm_cfg,
-                    metadata={"meeting_title": "API Sync", "bn_attendees": "Zul"},
+                    metadata={"meeting_title": "API Sync", "bn_attendees": "Eren"},
                 )
 
             self.assertTrue(outputs["md"].is_file())
