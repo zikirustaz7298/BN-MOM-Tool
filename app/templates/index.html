@@ -1,0 +1,352 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — BN-MOM-Tool{% endblock %}
+{% block nav_right %}
+<span class="muted">{{ user }} &bull; Port: {{ app_port }} &bull; LLM: {{ active_llm }} &bull; ASR: {{ whisper_model }}</span>
+<form method="post" action="/logout" style="display: inline;">
+  <button class="btn btn-ghost" type="submit">Logout</button>
+</form>
+{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <h2>1. Bright Nexus Meeting Header &amp; Participants (Page 1 Metadata)</h2>
+  <div class="grid-2">
+    <div>
+      <label for="metaTitle">Meeting Title</label>
+      <input id="metaTitle" type="text" placeholder="e.g. Monthly Project Progress &amp; Technical Sync" />
+    </div>
+    <div class="grid-2" style="gap: 10px;">
+      <div>
+        <label for="metaClientOrg">Client / Partner Organization</label>
+        <input id="metaClientOrg" type="text" placeholder="e.g. Acme Sdn Bhd" />
+      </div>
+      <div>
+        <label for="metaRefNo">Reference No.</label>
+        <input id="metaRefNo" type="text" placeholder="e.g. BN/MOM/2026-014" />
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div>
+      <label for="metaDate">Meeting Date</label>
+      <input id="metaDate" type="text" placeholder="e.g. 22 April 2026" />
+    </div>
+    <div class="grid-2" style="gap: 8px;">
+      <div>
+        <label for="metaStart">Start Time</label>
+        <input id="metaStart" type="text" placeholder="e.g. 10:00 AM" />
+      </div>
+      <div>
+        <label for="metaEnd">End Time</label>
+        <input id="metaEnd" type="text" placeholder="e.g. 11:30 AM" />
+      </div>
+    </div>
+    <div>
+      <label for="metaVenue">Venue</label>
+      <input id="metaVenue" type="text" placeholder="e.g. Microsoft Teams / BN HQ" />
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div>
+      <label for="metaPreparedBy">Prepared By</label>
+      <input id="metaPreparedBy" type="text" placeholder="e.g. Bright Nexus Project Team" />
+    </div>
+    <div>
+      <label for="metaRecordedBy">Recorded By</label>
+      <input id="metaRecordedBy" type="text" placeholder="e.g. Aisyah / BN-MOM-Tool" />
+    </div>
+    <div>
+      <label for="metaNextDate">Next Meeting Date</label>
+      <input id="metaNextDate" type="text" placeholder="e.g. TBC / 6 May 2026" />
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div>
+      <label for="metaBnAttendees">Attendees — Bright Nexus (comma or newline separated)</label>
+      <textarea id="metaBnAttendees" rows="2" placeholder="e.g. Zul (Project Manager), Aisyah (Lead Engineer)"></textarea>
+    </div>
+    <div>
+      <label for="metaClientAttendees">Attendees — Client / Partner (comma or newline separated)</label>
+      <textarea id="metaClientAttendees" rows="2" placeholder="e.g. Sarah (IT Lead), Amir (Operations)"></textarea>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div>
+      <label for="metaInternalAttendees">Attendees — Internal / Others (optional)</label>
+      <input id="metaInternalAttendees" type="text" placeholder="e.g. Finance / Legal" />
+    </div>
+    <div>
+      <label for="metaAbsentees">Absentees (optional; prefix BN: or Client:)</label>
+      <input id="metaAbsentees" type="text" placeholder="e.g. BN: Hafiz, Client: Johan" />
+    </div>
+    <div class="grid-2" style="gap: 8px;">
+      <div>
+        <label for="metaLang">Spoken Language</label>
+        <select id="metaLang">
+          <option value="auto">Auto-detect</option>
+          <option value="en">English (en)</option>
+          <option value="ms">Malay (ms)</option>
+          <option value="zh">Chinese (zh)</option>
+          <option value="id">Indonesian (id)</option>
+        </select>
+      </div>
+      <div>
+        <label for="metaSpeakers">Expected Speakers</label>
+        <input id="metaSpeakers" type="number" min="0" max="30" value="0" />
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <label for="metaAgenda">Agenda / Domain Terms (helps Whisper &amp; topic grouping)</label>
+    <input id="metaAgenda" type="text" placeholder="e.g. Licensing renewal, UAT sign-off, API integration, firewall whitelisting" />
+  </div>
+</section>
+
+<div class="grid-3">
+  <section class="panel">
+    <h2>2A. Upload Video / Audio / Transcript</h2>
+    <p class="muted">Supports recordings (<code>.mp4</code>, <code>.mkv</code>, <code>.mov</code>, <code>.mp3</code>, <code>.wav</code>) or transcripts (<code>.txt</code>, <code>.vtt</code>, <code>.srt</code>).</p>
+    <form id="uploadForm">
+      <input id="videoFile" type="file" accept=".mp4,.mkv,.webm,.avi,.mov,.m4v,.mp3,.wav,.m4a,.txt,.vtt,.srt,.md" required />
+      <button class="btn" type="submit" id="uploadBtn">Upload &amp; Generate BN MoM</button>
+    </form>
+    <p id="uploadStatus" class="muted" style="margin-top: 8px;"></p>
+  </section>
+
+  <section class="panel">
+    <h2>2B. Paste Transcript / Notes</h2>
+    <p class="muted">Already have a Teams/Zoom transcript or rough meeting notes? Paste below for instant BN MoM formatting.</p>
+    <form id="pasteForm">
+      <textarea id="pasteText" rows="3" placeholder="Paste speaker transcript or rough meeting notes here..." required></textarea>
+      <button class="btn" type="submit" id="pasteBtn">Format Pasted Transcript</button>
+    </form>
+    <p id="pasteStatus" class="muted" style="margin-top: 8px;"></p>
+  </section>
+
+  <section class="panel">
+    <h2>2C. Import from Server Inbox</h2>
+    <p class="muted">For large 1–4h recordings, copy into <code>data/inbox/</code> and select below:</p>
+    <form id="inboxForm">
+      <select id="inboxSelect">
+        <option value="">-- Select a file in data/inbox/ --</option>
+        {% for f in inbox_files %}
+        <option value="{{ f }}">{{ f }}</option>
+        {% endfor %}
+      </select>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button class="btn" type="submit">Generate from Inbox</button>
+        <button class="btn btn-ghost" type="button" onclick="refreshInbox()">Refresh</button>
+      </div>
+    </form>
+    <p id="inboxStatus" class="muted" style="margin-top: 8px;"></p>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Generated Bright Nexus MoM Jobs</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Meeting / Source</th>
+        <th>Type</th>
+        <th>Status</th>
+        <th>Progress</th>
+        <th>Stage / Notes</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="jobsBody">
+      {% for job in jobs %}
+      <tr>
+        <td>
+          <strong>{{ job.meeting_title or job.filename }}</strong>
+          <div class="muted">{{ job.filename }}</div>
+        </td>
+        <td><span class="badge">{{ job.source_type or 'media' }}</span></td>
+        <td><span class="badge status-{{ job.status }}">{{ job.status }}</span></td>
+        <td>
+          <div class="progress-bar"><div class="progress-fill" style="width: {{ job.progress }}%;"></div></div>
+          <span>{{ job.progress }}%</span>
+        </td>
+        <td class="muted">{{ job.error or job.message }}</td>
+        <td>
+          {% if job.status == 'done' %}
+          <a class="btn" href="/reports/{{ job.id }}">View / Edit MoM</a>
+          <a class="btn btn-ghost" href="/api/jobs/{{ job.id }}/report.docx">.docx</a>
+          {% endif %}
+          {% if job.status != 'running' %}
+          <button class="btn btn-danger" onclick="deleteJob('{{ job.id }}')">Delete</button>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="muted">No MoM jobs yet. Upload a recording, paste a transcript, or import from inbox above.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<script>
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+function appendMeetingMetadata(fd, includeMediaOpts) {
+  fd.append('meeting_title', document.getElementById('metaTitle').value || '');
+  fd.append('client_org', document.getElementById('metaClientOrg').value || '');
+  fd.append('ref_no', document.getElementById('metaRefNo').value || '');
+  fd.append('meeting_date', document.getElementById('metaDate').value || '');
+  fd.append('start_time', document.getElementById('metaStart').value || '');
+  fd.append('end_time', document.getElementById('metaEnd').value || '');
+  fd.append('venue', document.getElementById('metaVenue').value || '');
+  fd.append('prepared_by', document.getElementById('metaPreparedBy').value || '');
+  fd.append('recorded_by', document.getElementById('metaRecordedBy').value || '');
+  fd.append('next_meeting_date', document.getElementById('metaNextDate').value || '');
+  fd.append('bn_attendees', document.getElementById('metaBnAttendees').value || '');
+  fd.append('client_attendees', document.getElementById('metaClientAttendees').value || '');
+  fd.append('internal_attendees', document.getElementById('metaInternalAttendees').value || '');
+  fd.append('absentees', document.getElementById('metaAbsentees').value || '');
+  fd.append('agenda', document.getElementById('metaAgenda').value || '');
+  if (includeMediaOpts) {
+    fd.append('language', document.getElementById('metaLang').value || 'auto');
+    fd.append('expected_speakers', document.getElementById('metaSpeakers').value || '0');
+  }
+}
+
+document.getElementById('uploadForm').addEventListener('submit', function(e) {
+  e.preventDefault();
+  const fileInput = document.getElementById('videoFile');
+  const statusEl = document.getElementById('uploadStatus');
+  const btn = document.getElementById('uploadBtn');
+  if (!fileInput.files.length) return;
+
+  const formData = new FormData();
+  formData.append('file', fileInput.files[0]);
+  appendMeetingMetadata(formData, true);
+
+  btn.disabled = true;
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', '/api/upload');
+  xhr.upload.onprogress = function(ev) {
+    if (ev.lengthComputable) {
+      statusEl.textContent = `Uploading: ${Math.round((ev.loaded / ev.total) * 100)}%`;
+    }
+  };
+  xhr.onload = function() {
+    btn.disabled = false;
+    if (xhr.status >= 200 && xhr.status < 300) {
+      statusEl.textContent = 'Queued for BN MoM generation!';
+      fileInput.value = '';
+      refreshJobs();
+    } else {
+      statusEl.textContent = 'Upload failed: ' + xhr.responseText;
+    }
+  };
+  xhr.onerror = function() { btn.disabled = false; statusEl.textContent = 'Network error.'; };
+  xhr.send(formData);
+});
+
+document.getElementById('pasteForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  const textEl = document.getElementById('pasteText');
+  const statusEl = document.getElementById('pasteStatus');
+  const btn = document.getElementById('pasteBtn');
+  if (!textEl.value.trim()) return;
+
+  const fd = new FormData();
+  fd.append('transcript_text', textEl.value);
+  appendMeetingMetadata(fd, false);
+  btn.disabled = true;
+  const res = await fetch('/api/transcript-paste', { method: 'POST', body: fd });
+  btn.disabled = false;
+  if (res.ok) {
+    statusEl.textContent = 'Queued pasted transcript!';
+    textEl.value = '';
+    refreshJobs();
+  } else {
+    statusEl.textContent = 'Failed: ' + await res.text();
+  }
+});
+
+document.getElementById('inboxForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  const sel = document.getElementById('inboxSelect');
+  const statusEl = document.getElementById('inboxStatus');
+  if (!sel.value) return;
+
+  const fd = new FormData();
+  fd.append('filename', sel.value);
+  appendMeetingMetadata(fd, true);
+  const res = await fetch('/api/jobs/from-inbox', { method: 'POST', body: fd });
+  if (res.ok) {
+    statusEl.textContent = 'Queued ' + sel.value;
+    refreshJobs();
+  } else {
+    statusEl.textContent = 'Failed: ' + await res.text();
+  }
+});
+
+async function refreshInbox() {
+  const res = await fetch('/api/inbox');
+  if (!res.ok) return;
+  const data = await res.json();
+  const sel = document.getElementById('inboxSelect');
+  const current = sel.value;
+  sel.innerHTML = '<option value="">-- Select a file in data/inbox/ --</option>';
+  for (const f of data.files) {
+    const opt = document.createElement('option');
+    opt.value = f.name;
+    opt.textContent = `${f.name} (${f.size_mb} MB)`;
+    if (f.name === current) opt.selected = true;
+    sel.appendChild(opt);
+  }
+}
+
+async function deleteJob(id) {
+  if (!confirm('Delete this MoM job and its generated files?')) return;
+  const res = await fetch('/api/jobs/' + encodeURIComponent(id), { method: 'DELETE' });
+  if (res.ok) refreshJobs();
+}
+
+async function refreshJobs() {
+  const res = await fetch('/api/jobs');
+  if (res.status === 401) { window.location = '/login'; return; }
+  if (!res.ok) return;
+  const data = await res.json();
+  const tbody = document.getElementById('jobsBody');
+  if (!data.jobs.length) {
+    tbody.innerHTML = '<tr><td colspan="6" class="muted">No MoM jobs yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.jobs.map(job => {
+    const label = job.meeting_title || job.filename;
+    const viewBtn = job.status === 'done'
+      ? `<a class="btn" href="/reports/${escapeHtml(job.id)}">View / Edit MoM</a> <a class="btn btn-ghost" href="/api/jobs/${escapeHtml(job.id)}/report.docx">.docx</a> `
+      : '';
+    const delBtn = job.status !== 'running'
+      ? `<button class="btn btn-danger" onclick="deleteJob('${escapeHtml(job.id)}')">Delete</button>`
+      : '';
+    const note = job.error || job.message || '';
+    return `
+      <tr>
+        <td><strong>${escapeHtml(label)}</strong><div class="muted">${escapeHtml(job.filename)}</div></td>
+        <td><span class="badge">${escapeHtml(job.source_type || 'media')}</span></td>
+        <td><span class="badge status-${escapeHtml(job.status)}">${escapeHtml(job.status)}</span></td>
+        <td><div class="progress-bar"><div class="progress-fill" style="width:${Number(job.progress)}%;"></div></div><span>${Number(job.progress)}%</span></td>
+        <td class="muted">${escapeHtml(note)}</td>
+        <td>${viewBtn}${delBtn}</td>
+      </tr>
+    `;
+  }).join('');
+}
+
+setInterval(refreshJobs, 4000);
+</script>
+{% endblock %}

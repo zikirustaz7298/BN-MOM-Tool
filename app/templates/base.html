@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{% block title %}BN-MOM-Tool{% endblock %}</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #f59e0b;
+      --accent-hover: #d97706;
+      --bn-navy: #1e3c72;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    a { color: #38bdf8; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      background: #0b1220;
+    }
+    .brand { font-weight: 700; font-size: 1.05rem; color: var(--text); display: flex; align-items: center; gap: 10px; }
+    .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); display: inline-block; }
+    .container { max-width: 1180px; margin: 24px auto; padding: 0 20px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    h1, h2, h3 { margin-top: 0; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .btn {
+      display: inline-block;
+      background: var(--accent);
+      color: #111827;
+      font-weight: 700;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 14px;
+      cursor: pointer;
+      font-size: 0.88rem;
+    }
+    .btn:hover { background: var(--accent-hover); text-decoration: none; }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-weight: 600;
+    }
+    .btn-ghost:hover { background: #334155; }
+    .btn-danger {
+      background: transparent;
+      color: #fca5a5;
+      border: 1px solid #7f1d1d;
+    }
+    .btn-danger:hover { background: #7f1d1d; color: #fff; }
+    input[type="text"], input[type="password"], input[type="date"], input[type="number"], input[type="file"], select, textarea {
+      width: 100%;
+      padding: 8px 11px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      margin-top: 4px;
+      margin-bottom: 10px;
+      font-family: inherit;
+      font-size: 0.92rem;
+    }
+    label { font-size: 0.82rem; color: var(--muted); font-weight: 600; display: block; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: #334155;
+      color: var(--text);
+    }
+    .status-done { background: #14532d; color: #86efac; }
+    .status-running { background: #1e3a8a; color: #93c5fd; }
+    .status-queued { background: #451a03; color: #fcd34d; }
+    .status-failed { background: #7f1d1d; color: #fca5a5; }
+    .progress-bar {
+      width: 110px;
+      height: 8px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      display: inline-block;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    .progress-fill { height: 100%; background: var(--accent); transition: width 0.3s ease; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    @media (max-width: 900px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+    .report-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; flex-wrap: wrap; gap: 12px; }
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+    .vf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+    .vf-item { display: flex; flex-direction: column; gap: 6px; font-family: monospace; font-size: 0.82rem; }
+    .vf-item img { width: 100%; border-radius: 6px; border: 1px solid var(--border); }
+    .time-chip { font-family: monospace; color: #38bdf8; font-size: 0.84rem; margin-right: 6px; }
+    .speaker-tag {
+      display: inline-block;
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #0c4a6e;
+      color: #bae6fd;
+      margin-right: 4px;
+    }
+    .tr-box { max-height: 360px; overflow-y: auto; background: #0b1220; border: 1px solid var(--border); border-radius: 6px; padding: 12px; }
+    .tr-line { padding: 4px 0; border-bottom: 1px solid #1e293b; font-size: 0.9rem; }
+    .warning-banner { border-color: #b45309; background: #451a03; color: #fde68a; }
+
+    /* Authentic Bright Nexus A4 Corporate Paper Preview */
+    .bn-doc-canvas {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      align-items: center;
+      margin: 16px 0;
+    }
+    .bn-sheet {
+      width: 210mm;
+      max-width: 100%;
+      min-height: 280mm;
+      background: #ffffff;
+      color: #1f2937;
+      padding: 14mm 15mm;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-family: Calibri, "Segoe UI", Arial, sans-serif;
+      font-size: 9.5pt;
+      line-height: 1.42;
+    }
+    .bn-sheet-body { flex: 1; }
+    .bn-page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-bottom: 14px;
+    }
+    .bn-conf {
+      font-size: 8.5pt;
+      letter-spacing: 0.08em;
+      color: #6b7280;
+      text-transform: uppercase;
+    }
+    .bn-logo { max-height: 52px; max-width: 170px; object-fit: contain; }
+    .bn-doc-title {
+      font-size: 13pt;
+      font-weight: 700;
+      color: #111827;
+      margin: 4px 0 12px 0;
+    }
+    .bn-meta-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 14px;
+      font-size: 9pt;
+    }
+    .bn-meta-table td {
+      border: 1px solid #9ca3af;
+      padding: 6px 9px;
+      color: #111827;
+      vertical-align: top;
+    }
+    .bn-meta-label {
+      background: #ededed;
+      font-weight: 700;
+      width: 18%;
+      color: #111827;
+    }
+    .bn-group-block { margin-bottom: 8px; }
+    .bn-group-block:last-child { margin-bottom: 0; }
+    .bn-group-title { font-weight: 700; margin-bottom: 2px; color: #111827; }
+    .bn-num-list { margin: 2px 0 4px 18px; padding: 0; }
+    .bn-num-list li { margin-bottom: 1px; }
+    .bn-na { color: #374151; }
+    .bn-section-heading {
+      font-size: 10.5pt;
+      font-weight: 700;
+      color: #111827;
+      margin: 0 0 12px 0;
+    }
+    .bn-disc-block { margin-bottom: 18px; }
+    .bn-disc-head {
+      display: grid;
+      grid-template-columns: 98px 1fr;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .bn-disc-label, .bn-conc-label { font-weight: 700; color: #111827; }
+    .bn-disc-title { color: #111827; font-weight: 600; }
+    .bn-conc-row {
+      display: grid;
+      grid-template-columns: 98px 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .bn-bullet-list { margin: 0 0 0 16px; padding: 0; }
+    .bn-bullet-list li { margin-bottom: 3px; }
+    .bn-action-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 6px;
+      font-size: 8.8pt;
+    }
+    .bn-action-table th {
+      text-transform: none;
+      letter-spacing: normal;
+      font-size: 8.8pt;
+      font-weight: 700;
+      color: #111827;
+      border-bottom: 1.5px solid #64748b;
+      padding: 5px 6px;
+    }
+    .bn-action-table td {
+      border-bottom: 1px solid #cbd5e1;
+      padding: 6px 6px;
+      color: #1f2937;
+      vertical-align: top;
+    }
+    .bn-action-table .col-action { width: 58%; }
+    .bn-action-table .col-pic { width: 16%; }
+    .bn-action-table .col-deadline { width: 14%; }
+    .bn-action-table .col-status { width: 12%; }
+    .bn-evidence-tag { font-size: 7.5pt; color: #6b7280; margin-top: 3px; }
+    .bn-closing-note { margin-top: 14px; font-style: italic; color: #374151; }
+    .bn-page-footer {
+      margin-top: 18px;
+      padding-top: 6px;
+      border-top: 1px solid #cbd5e1;
+      font-size: 7.5pt;
+      color: #4b5563;
+    }
+    .bn-footer-top {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .bn-footer-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+    }
+    .bn-legal { font-weight: 700; color: #1e3c72; }
+    .bn-footer-right { text-align: right; white-space: nowrap; }
+    .bn-footer-brand { font-weight: 700; color: #e69f24; letter-spacing: 0.04em; }
+    .bn-footer-web { color: #1e3c72; }
+
+    /* Editor card styles */
+    .ed-card {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .ed-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 8px; align-items: end; }
+    @media (max-width: 900px) { .ed-row { grid-template-columns: 1fr; } }
+
+    @media print {
+      @page { size: A4 portrait; margin: 10mm; }
+      body { background: #fff !important; color: #111827 !important; }
+      .topbar, .no-print { display: none !important; }
+      .container { max-width: none; margin: 0; padding: 0; }
+      .bn-doc-canvas { margin: 0; gap: 0; }
+      .bn-sheet {
+        width: 100%;
+        min-height: 270mm;
+        box-shadow: none;
+        padding: 4mm 6mm;
+        margin: 0;
+      }
+      .bn-page-break { page-break-after: always; break-after: page; }
+      .bn-disc-block { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar no-print">
+    <a class="brand" href="/"><span class="brand-dot"></span><span>BN-MOM-Tool</span></a>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <a href="/brand" class="btn btn-ghost">Brand &amp; Template Settings</a>
+      {% block nav_right %}{% endblock %}
+    </div>
+  </header>
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

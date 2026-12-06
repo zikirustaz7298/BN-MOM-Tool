@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}{{ job.meeting_title or job.filename }} — BN-MOM-Tool{% endblock %}
+{% block nav_right %}
+<a class="btn btn-ghost" href="/">Back to Dashboard</a>
+{% endblock %}
+{% block content %}
+{{ report_body | safe }}
+
+<script>
+const JOB_ID = {{ job.id | tojson }};
+let currentMom = null;
+
+async function copyMarkdown(jobId) {
+  const res = await fetch('/api/jobs/' + encodeURIComponent(jobId) + '/report.md');
+  if (!res.ok) return alert('Could not fetch Markdown');
+  await navigator.clipboard.writeText(await res.text());
+  alert('Bright Nexus MoM Markdown copied to clipboard!');
+}
+
+function filterTranscript(q) {
+  const needle = (q || '').trim().toLowerCase();
+  document.querySelectorAll('#trBox .tr-line').forEach(el => {
+    el.style.display = !needle || el.dataset.text.includes(needle) ? '' : 'none';
+  });
+}
+
+function escAttr(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+async function toggleEditor() {
+  const panel = document.getElementById('momEditorPanel');
+  if (panel.style.display === 'none') {
+    panel.style.display = 'block';
+    if (!currentMom) {
+      const res = await fetch('/api/jobs/' + encodeURIComponent(JOB_ID) + '/mom');
+      if (!res.ok) return alert('Failed to load MoM JSON');
+      const data = await res.json();
+      currentMom = data.bn_mom;
+    }
+    renderEditorForm();
+    panel.scrollIntoView({ behavior: 'smooth' });
+  } else {
+    panel.style.display = 'none';
+  }
+}
+
+function renderEditorForm() {
+  const mount = document.getElementById('editorFormMount');
+  const m = currentMom.metadata;
+  const attText = (m.attendees_groups || []).map(g => `${g.group}: ${(g.members || []).join(', ')}`).join('\n');
+  const absText = (m.absentees_groups || []).map(g => `${g.group}: ${(g.members || []).join(', ')}`).join('\n');
+
+  let discsHtml = (currentMom.discussions || []).map((d, di) => {
+    const actsHtml = (d.action_items || []).map((a, ai) => `
+      <div class="ed-row">
+        <div><label>Action Item (starts with "To ...")</label><input type="text" value="${escAttr(a.action)}" onchange="currentMom.discussions[${di}].action_items[${ai}].action=this.value" /></div>
+        <div><label>PIC</label><input type="text" value="${escAttr(a.pic)}" onchange="currentMom.discussions[${di}].action_items[${ai}].pic=this.value" /></div>
+        <div><label>Deadline</label><input type="text" value="${escAttr(a.deadline)}" onchange="currentMom.discussions[${di}].action_items[${ai}].deadline=this.value" /></div>
+        <div><label>Status</label>
+          <select onchange="currentMom.discussions[${di}].action_items[${ai}].status=this.value">
+            ${['In Progress','Completed','Pending','KIV','N/A'].map(st => `<option value="${st}" ${a.status===st?'selected':''}>${st}</option>`).join('')}
+          </select>
+        </div>
+        <div><button class="btn btn-danger" type="button" onclick="removeAction(${di}, ${ai})">X</button></div>
+      </div>
+    `).join('');
+
+    return `
+      <div class="ed-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong>Discussion ${di + 1}</strong>
+          <button class="btn btn-danger" type="button" onclick="removeDiscussion(${di})">Remove Discussion</button>
+        </div>
+        <label>Topic Title</label>
+        <input type="text" value="${escAttr(d.title)}" onchange="currentMom.discussions[${di}].title=this.value" />
+        <label>Conclusions (one bullet per line)</label>
+        <textarea rows="3" onchange="currentMom.discussions[${di}].conclusions=this.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean)">${escAttr((d.conclusions || []).join('\n'))}</textarea>
+        <div style="margin-top:6px;">${actsHtml}</div>
+        <button class="btn btn-ghost" type="button" onclick="addAction(${di})">+ Add Action Item</button>
+      </div>
+    `;
+  }).join('');
+
+  const ap = currentMom.action_plan || { discussion: 'N/A', conclusions: ['N/A'], action_items: [] };
+  const apActsHtml = (ap.action_items || []).map((a, ai) => `
+    <div class="ed-row">
+      <div><label>Action Item</label><input type="text" value="${escAttr(a.action)}" onchange="currentMom.action_plan.action_items[${ai}].action=this.value" /></div>
+      <div><label>PIC</label><input type="text" value="${escAttr(a.pic)}" onchange="currentMom.action_plan.action_items[${ai}].pic=this.value" /></div>
+      <div><label>Deadline</label><input type="text" value="${escAttr(a.deadline)}" onchange="currentMom.action_plan.action_items[${ai}].deadline=this.value" /></div>
+      <div><label>Status</label><input type="text" value="${escAttr(a.status)}" onchange="currentMom.action_plan.action_items[${ai}].status=this.value" /></div>
+      <div><button class="btn btn-danger" type="button" onclick="currentMom.action_plan.action_items.splice(${ai},1);renderEditorForm()">X</button></div>
+    </div>
+  `).join('');
+
+  mount.innerHTML = `
+    <div class="ed-card">
+      <h3>Page 1 Metadata</h3>
+      <div class="grid-3">
+        <div><label>Meeting Title</label><input type="text" value="${escAttr(m.meeting_title)}" onchange="currentMom.metadata.meeting_title=this.value" /></div>
+        <div><label>Meeting Date</label><input type="text" value="${escAttr(m.meeting_date)}" onchange="currentMom.metadata.meeting_date=this.value" /></div>
+        <div><label>Ref. No.</label><input type="text" value="${escAttr(m.ref_no)}" onchange="currentMom.metadata.ref_no=this.value" /></div>
+        <div><label>Start Time</label><input type="text" value="${escAttr(m.start_time)}" onchange="currentMom.metadata.start_time=this.value" /></div>
+        <div><label>End Time</label><input type="text" value="${escAttr(m.end_time)}" onchange="currentMom.metadata.end_time=this.value" /></div>
+        <div><label>Next Meeting Date</label><input type="text" value="${escAttr(m.next_meeting_date)}" onchange="currentMom.metadata.next_meeting_date=this.value" /></div>
+        <div><label>Venue</label><input type="text" value="${escAttr(m.venue)}" onchange="currentMom.metadata.venue=this.value" /></div>
+        <div><label>Prepared By</label><input type="text" value="${escAttr(m.prepared_by)}" onchange="currentMom.metadata.prepared_by=this.value" /></div>
+        <div><label>Recorded By</label><input type="text" value="${escAttr(m.recorded_by)}" onchange="currentMom.metadata.recorded_by=this.value" /></div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label>Attendees Groups (Format: Group Name: Name 1, Name 2)</label>
+          <textarea rows="3" onchange="updateGroups('attendees_groups', this.value)">${escAttr(attText)}</textarea>
+        </div>
+        <div>
+          <label>Absentees Groups (Format: Group Name: Name 1, Name 2)</label>
+          <textarea rows="3" onchange="updateGroups('absentees_groups', this.value)">${escAttr(absText)}</textarea>
+        </div>
+      </div>
+    </div>
+
+    <h3>A. Meeting Notes</h3>
+    ${discsHtml}
+    <button class="btn btn-ghost" type="button" onclick="addDiscussion()" style="margin-bottom:14px;">+ Add Discussion</button>
+
+    <div class="ed-card">
+      <h3>B. Action Plan &amp; Closing Note</h3>
+      <div class="grid-2">
+        <div><label>Discussion</label><input type="text" value="${escAttr(ap.discussion)}" onchange="currentMom.action_plan.discussion=this.value" /></div>
+        <div><label>Closing Note</label><input type="text" value="${escAttr(currentMom.closing_note)}" onchange="currentMom.closing_note=this.value" /></div>
+      </div>
+      <label>Conclusions (one per line)</label>
+      <textarea rows="2" onchange="currentMom.action_plan.conclusions=this.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean)">${escAttr((ap.conclusions || []).join('\n'))}</textarea>
+      ${apActsHtml}
+      <button class="btn btn-ghost" type="button" onclick="currentMom.action_plan.action_items.push({action:'To ',pic:'TBC',deadline:'TBC',status:'Pending'});renderEditorForm()">+ Add Action Plan Row</button>
+    </div>
+  `;
+}
+
+function updateGroups(field, text) {
+  currentMom.metadata[field] = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+    const idx = line.indexOf(':');
+    if (idx === -1) return { group: line, members: [] };
+    const grp = line.slice(0, idx).trim();
+    const members = line.slice(idx + 1).split(',').map(x => x.trim()).filter(Boolean);
+    return { group: grp, members };
+  });
+}
+function addDiscussion() {
+  currentMom.discussions.push({
+    number: currentMom.discussions.length + 1,
+    title: 'New Discussion Topic',
+    conclusions: ['Bright Nexus will follow up on this matter.'],
+    action_items: [{ action: 'To review and confirm next steps.', pic: 'BN', deadline: 'TBC', status: 'In Progress' }]
+  });
+  renderEditorForm();
+}
+function removeDiscussion(di) {
+  currentMom.discussions.splice(di, 1);
+  renderEditorForm();
+}
+function addAction(di) {
+  currentMom.discussions[di].action_items.push({ action: 'To ', pic: 'BN', deadline: 'TBC', status: 'In Progress' });
+  renderEditorForm();
+}
+function removeAction(di, ai) {
+  currentMom.discussions[di].action_items.splice(ai, 1);
+  renderEditorForm();
+}
+
+async function saveMomEdits() {
+  const statusEl = document.getElementById('editorStatus');
+  statusEl.textContent = 'Saving and regenerating DOCX / HTML...';
+  const res = await fetch('/api/jobs/' + encodeURIComponent(JOB_ID) + '/mom', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bn_mom: currentMom })
+  });
+  if (res.ok) {
+    window.location.reload();
+  } else {
+    statusEl.textContent = 'Save failed: ' + await res.text();
+  }
+}
+</script>
+{% endblock %}

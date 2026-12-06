@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Brand &amp; Template Settings — BN-MOM-Tool{% endblock %}
+{% block nav_right %}
+<a class="btn btn-ghost" href="/">Back to Dashboard</a>
+{% endblock %}
+{% block content %}
+<div class="grid-2">
+  <section class="panel">
+    <h2>Bright Nexus Header &amp; Footer Profile</h2>
+    <p class="muted">Configure the legal entity, registration number, address, and contact bar printed on every page of the MoM (.docx &amp; PDF).</p>
+    <form id="brandForm">
+      <div class="grid-2">
+        <div>
+          <label for="bClass">Classification Label (Top-Left)</label>
+          <input id="bClass" type="text" value="{{ brand.classification }}" />
+        </div>
+        <div>
+          <label for="bShort">Short Brand Name</label>
+          <input id="bShort" type="text" value="{{ brand.company_short }}" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label for="bLegal">Legal Entity Name</label>
+          <input id="bLegal" type="text" value="{{ brand.company_legal }}" />
+        </div>
+        <div>
+          <label for="bReg">Registration No. (optional)</label>
+          <input id="bReg" type="text" value="{{ brand.company_reg }}" placeholder="e.g. 201801020064 (1282083-M)" />
+        </div>
+      </div>
+      <label for="bAddr">Office Address</label>
+      <input id="bAddr" type="text" value="{{ brand.address }}" placeholder="e.g. Suite 10-1, Menara Bright Nexus, Kuala Lumpur" />
+      <div class="grid-2">
+        <div>
+          <label for="bPhone">Phone</label>
+          <input id="bPhone" type="text" value="{{ brand.phone }}" placeholder="+603-XXXX XXXX" />
+        </div>
+        <div>
+          <label for="bFax">Fax</label>
+          <input id="bFax" type="text" value="{{ brand.fax }}" placeholder="+603-XXXX XXXX" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label for="bEmail">Email</label>
+          <input id="bEmail" type="text" value="{{ brand.email }}" placeholder="info@brightnexus.com" />
+        </div>
+        <div>
+          <label for="bWeb">Website</label>
+          <input id="bWeb" type="text" value="{{ brand.website }}" />
+        </div>
+      </div>
+      <label for="bClose">Default Closing Note ({end_time} is replaced automatically)</label>
+      <input id="bClose" type="text" value="{{ brand.closing_note }}" />
+      <button class="btn" type="submit">Save Brand Profile</button>
+      <p id="brandStatus" class="muted" style="margin-top:8px;"></p>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Company Logo (Header Top-Right)</h2>
+    <p class="muted">Currently active logo preview (defaults to built-in Bright Nexus emblem; upload your official high-res PNG/SVG to override).</p>
+    <div style="background:#fff; padding:18px; border-radius:8px; text-align:center; margin-bottom:14px;">
+      <img id="logoPreview" src="{{ logo_uri }}" alt="Bright Nexus Logo" style="max-height:80px; max-width:240px;" />
+    </div>
+    <form id="logoForm">
+      <label for="logoFile">Upload Custom Logo (.png, .jpg, .svg)</label>
+      <input id="logoFile" type="file" accept=".png,.jpg,.jpeg,.svg" required />
+      <button class="btn" type="submit">Upload Logo</button>
+      <p id="logoStatus" class="muted" style="margin-top:8px;"></p>
+    </form>
+  </section>
+</div>
+
+<script>
+document.getElementById('brandForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  const statusEl = document.getElementById('brandStatus');
+  const payload = {
+    classification: document.getElementById('bClass').value,
+    company_short: document.getElementById('bShort').value,
+    company_legal: document.getElementById('bLegal').value,
+    company_reg: document.getElementById('bReg').value,
+    address: document.getElementById('bAddr').value,
+    phone: document.getElementById('bPhone').value,
+    fax: document.getElementById('bFax').value,
+    email: document.getElementById('bEmail').value,
+    website: document.getElementById('bWeb').value,
+    closing_note: document.getElementById('bClose').value
+  };
+  const res = await fetch('/api/brand', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  statusEl.textContent = res.ok ? 'Brand profile saved!' : 'Save failed.';
+});
+
+document.getElementById('logoForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  const fileEl = document.getElementById('logoFile');
+  const statusEl = document.getElementById('logoStatus');
+  if (!fileEl.files.length) return;
+  const fd = new FormData();
+  fd.append('file', fileEl.files[0]);
+  const res = await fetch('/api/brand/logo', { method: 'POST', body: fd });
+  if (res.ok) {
+    const data = await res.json();
+    document.getElementById('logoPreview').src = data.logo_uri;
+    statusEl.textContent = 'Custom logo uploaded!';
+  } else {
+    statusEl.textContent = 'Upload failed: ' + await res.text();
+  }
+});
+</script>
+{% endblock %}
